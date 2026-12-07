@@ -228,3 +228,25 @@ def test_get_price_history_empty_list_when_security_exists_but_unpriced():
 
     assert response.status_code == 200
     assert response.json()["points"] == []
+
+
+def test_get_price_history_passes_from_and_to_as_dates():
+    # asyncpg needs date objects for ::date parameters; a str here was a 500 in the real DB.
+    from datetime import date
+
+    conn = FakeConnection(fetchval_result=True, fetch_result=[])
+    client = _make_client(conn)
+
+    response = client.get("/api/v1/securities/INE002A01018/history?from=2025-12-06&to=2026-01-31")
+
+    assert response.status_code == 200
+    assert conn.last_args[1:] == (date(2025, 12, 6), date(2026, 1, 31))
+
+
+def test_get_price_history_rejects_a_bad_date():
+    conn = FakeConnection(fetchval_result=True, fetch_result=[])
+    client = _make_client(conn)
+
+    response = client.get("/api/v1/securities/INE002A01018/history?from=06-12-2025")
+
+    assert response.status_code == 422

@@ -8,6 +8,7 @@ bypasses RLS (CLAUDE.md rule 13), so that rule has to be repeated here in
 every query rather than left to Postgres.
 """
 
+from datetime import date
 from uuid import UUID
 
 import asyncpg
@@ -135,8 +136,9 @@ async def get_latest_price(
 @router.get("/{isin}/history", response_model=PriceHistory)
 async def get_price_history(
     isin: str = Path(..., pattern=ISIN_PATTERN),
-    from_: str | None = Query(default=None, alias="from"),
-    to: str | None = Query(default=None),
+    # Typed as dates so FastAPI validates them (422 on a bad date) and asyncpg gets a date, not a str.
+    from_: date | None = Query(default=None, alias="from"),
+    to: date | None = Query(default=None),
     user_id: UUID = Depends(get_current_user_id),
     conn: asyncpg.Connection = Depends(get_db),
 ) -> PriceHistory:
