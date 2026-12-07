@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
+import { PriceChart } from "../components/PriceChart";
 import { api } from "../lib/api";
 import { formatDate, formatDateTimeIST, formatINR, formatPct, formatQty, signClass, TYPE_LABELS } from "../lib/format";
 import { keys } from "../lib/queries";
@@ -50,6 +51,8 @@ export function HoldingDetailPage() {
           <div className="stat-sub muted">{h.realized.length} matched lot{h.realized.length === 1 ? "" : "s"}</div>
         </div>
       </section>
+
+      <PriceChart isin={h.isin} avgCost={closed ? null : h.avg_cost} />
 
       <section className="card flush">
         <h2 className="card-pad">Open lots</h2>

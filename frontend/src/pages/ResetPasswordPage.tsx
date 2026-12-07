@@ -24,7 +24,10 @@ export function ResetPasswordPage() {
   return (
     <main className="auth-shell">
       <div className="auth-card">
-        <div className="brand brand-lg">Securities Saathi</div>
+        <div className="brand brand-lg">
+          <span className="brand-mark">S</span>
+          Securities Saathi
+        </div>
         <h1>Choose a new password</h1>
         <form onSubmit={onSubmit} className="stack">
           <label>

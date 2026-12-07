@@ -57,7 +57,10 @@ export function AuthPage() {
   return (
     <main className="auth-shell">
       <div className="auth-card">
-        <div className="brand brand-lg">Securities Saathi</div>
+        <div className="brand brand-lg">
+          <span className="brand-mark">S</span>
+          Securities Saathi
+        </div>
         <p className="muted">Every holding across every platform, in one ledger.</p>
 
         <h1>{title}</h1>

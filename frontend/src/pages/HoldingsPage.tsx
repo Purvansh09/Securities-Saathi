@@ -19,7 +19,10 @@ export function HoldingsPage() {
   return (
     <div className="stack-lg">
       <div className="page-head">
-        <h1>Holdings</h1>
+        <div>
+          <h1>Holdings</h1>
+          <p className="muted">Everything you hold now, worked out from your transactions.</p>
+        </div>
         <div className="head-actions">
           <DownloadButtons path="/reports/holdings" filename="holdings-statement" label="Statement" />
           <Link to="/transactions" className="btn btn-primary btn-sm">
@@ -44,9 +47,48 @@ export function HoldingsPage() {
 
       {holdings.isPending && <p className="muted">Loading…</p>}
       {holdings.isError && <p className="alert alert-error">{holdings.error.message}</p>}
-      {holdings.data?.length === 0 && (
-        <p className="muted">No {type ? TYPE_LABELS[type].toLowerCase() : "holdings"} right now.</p>
-      )}
+      {holdings.data?.length === 0 && <p className="muted">No {type ? TYPE_LABELS[type].toLowerCase() : "holdings"} right now.</p>}
+
+      {holdings.data &&
+        holdings.data.length > 0 &&
+        (() => {
+          // Totals of the rows shown (display only; the API's /portfolio/summary is the source for the
+          // whole portfolio). Unpriced holdings count at cost, as on the dashboard.
+          const rows = holdings.data;
+          const value = rows.reduce((a, h) => a + Number(h.market_value ?? h.invested), 0);
+          const invested = rows.reduce((a, h) => a + Number(h.invested), 0);
+          const pnl = rows.reduce((a, h) => a + Number(h.unrealized_pnl ?? 0), 0);
+          const weight = rows.reduce((a, h) => a + Number(h.weight_pct), 0);
+          const best = [...rows]
+            .filter((h) => h.unrealized_pnl_pct != null)
+            .sort((a, b) => Number(b.unrealized_pnl_pct) - Number(a.unrealized_pnl_pct))[0];
+          return (
+            <section className="stats stats-lime">
+              <div className="stat">
+                <div className="stat-label">{type ? TYPE_LABELS[type] : "All holdings"}</div>
+                <div className="stat-value">{formatINR(String(value))}</div>
+                <div className="stat-sub muted">
+                  {rows.length} holding{rows.length === 1 ? "" : "s"} · {formatPct(String(weight), { signed: false })} of the portfolio
+                </div>
+              </div>
+              <div className="stat">
+                <div className="stat-label">Invested</div>
+                <div className="stat-value">{formatINR(String(invested))}</div>
+                <div className="stat-sub muted">cost of what you still hold</div>
+              </div>
+              <div className="stat">
+                <div className="stat-label">Unrealised P/L</div>
+                <div className={`stat-value ${signClass(String(pnl))}`}>{formatINR(String(pnl))}</div>
+                <div className={`stat-sub ${signClass(String(pnl))}`}>{invested > 0 ? formatPct(String((pnl / invested) * 100)) : "—"}</div>
+              </div>
+              <div className="stat">
+                <div className="stat-label">Best performer</div>
+                <div className="stat-value">{best ? (best.symbol ?? best.name) : "—"}</div>
+                <div className={`stat-sub ${signClass(best?.unrealized_pnl_pct)}`}>{best ? formatPct(best.unrealized_pnl_pct) : ""}</div>
+              </div>
+            </section>
+          );
+        })()}
 
       {holdings.data && holdings.data.length > 0 && (
         <div className="card flush">
@@ -56,13 +98,13 @@ export function HoldingsPage() {
                 <tr>
                   <th>Security</th>
                   <th className="num">Qty</th>
-                  <th className="num">Avg cost</th>
-                  <th className="num">Invested</th>
+                  <th className="num">Invested · avg cost</th>
                   <th className="num">Price</th>
-                  <th className="num">Value</th>
+                  <th className="num">Value · weight</th>
                   <th className="num">Unrealised P/L</th>
-                  <th className="num" title="Annualised return (XIRR)">XIRR</th>
-                  <th className="num">Weight</th>
+                  <th className="num" title="Annualised return (XIRR)">
+                    XIRR
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -77,20 +119,36 @@ export function HoldingsPage() {
                       </div>
                     </td>
                     <td className="num">{formatQty(h.quantity)}</td>
-                    <td className="num">{formatINR(h.avg_cost)}</td>
-                    <td className="num">{formatINR(h.invested)}</td>
+                    <td className="num">
+                      {formatINR(h.invested)}
+                      <div className="muted small">{formatINR(h.avg_cost)}</div>
+                    </td>
                     <td className="num">
                       {h.price ? (
                         <>
                           {formatINR(h.price)}
-                          {h.price_estimated && <span className="badge" title="Face value + accrued interest">est.</span>}
+                          {h.price_estimated && (
+                            <span className="badge" title="Face value + accrued interest">
+                              est.
+                            </span>
+                          )}
                           {h.price_date && <div className="muted small">{formatDate(h.price_date)}</div>}
                         </>
                       ) : (
-                        <span className="badge badge-warn" title="No price yet, counted at cost">no price</span>
+                        <span className="badge badge-warn" title="No price yet, counted at cost">
+                          no price
+                        </span>
                       )}
                     </td>
-                    <td className="num">{formatINR(h.market_value ?? h.invested)}</td>
+                    <td className="num">
+                      {formatINR(h.market_value ?? h.invested)}
+                      <div className="weight-cell">
+                        <span className="mini-bar">
+                          <span style={{ width: `${Math.min(100, Number(h.weight_pct))}%` }} />
+                        </span>
+                        <span className="muted small">{formatPct(h.weight_pct, { signed: false })}</span>
+                      </div>
+                    </td>
                     <td className={`num ${signClass(h.unrealized_pnl)}`}>
                       {formatINR(h.unrealized_pnl)}
                       <div className="small">{formatPct(h.unrealized_pnl_pct)}</div>
@@ -107,7 +165,6 @@ export function HoldingsPage() {
                         </td>
                       );
                     })()}
-                    <td className="num">{formatPct(h.weight_pct, { signed: false })}</td>
                   </tr>
                 ))}
               </tbody>

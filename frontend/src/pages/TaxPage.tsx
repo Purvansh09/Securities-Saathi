@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { DownloadButtons } from "../components/DownloadButtons";
+import { ExplainBox } from "../components/Explain";
 import { api } from "../lib/api";
 import { formatDate, formatINR, formatQty, signClass } from "../lib/format";
 
@@ -51,7 +52,8 @@ export function TaxPage() {
         </div>
       ) : (
         <>
-          <section className="stats">
+          <ExplainBox key={r.fy} request={{ topic: "tax", fy: r.fy }} />
+          <section className="stats stats-lime">
             <div className="stat stat-hero">
               <div className="stat-label">Estimated tax</div>
               <div className="stat-value">{formatINR(s.total_estimated_tax)}</div>

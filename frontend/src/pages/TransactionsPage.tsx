@@ -43,77 +43,84 @@ export function TransactionsPage() {
     onError: (e) => setDeleteError(e.message),
   });
 
-
   return (
-    <div className="grid-txn">
-      <div>
-        <TransactionForm />
+    <div className="stack-lg">
+      <div className="page-head">
+        <div>
+          <h1>Transactions</h1>
+          <p className="muted">Every buy and sell you've recorded. This ledger is what everything else is worked out from.</p>
+        </div>
       </div>
+      <div className="grid-txn">
+        <div className="sticky-col">
+          <TransactionForm />
+        </div>
 
-      <section className="card flush">
-        <h2 className="card-pad">Ledger</h2>
-        {deleteError && <p className="alert alert-error card-pad-x">{deleteError}</p>}
-        {txns.isPending && <p className="muted card-pad">Loading…</p>}
-        {txns.isError && <p className="alert alert-error card-pad-x">{txns.error.message}</p>}
-        {txns.isSuccess && rows.length === 0 && <p className="muted card-pad">No transactions yet.</p>}
-        {rows.length > 0 && (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date (IST)</th>
-                  <th>Security</th>
-                  <th>Type</th>
-                  <th className="num">Qty</th>
-                  <th className="num">Price</th>
-                  <th className="num">Charges</th>
-                  <th aria-label="Actions" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((t) => {
-                  const sec = nameOf(t.isin);
-                  return (
-                    <tr key={t.id}>
-                      <td className="nowrap">{formatDateTimeIST(t.executed_at)}</td>
-                      <td>
-                        <div className="sec-name">{sec?.symbol ?? sec?.name ?? t.isin}</div>
-                        {t.notes && <div className="muted small ellipsis">{t.notes}</div>}
-                      </td>
-                      <td>
-                        <span className={`pill ${t.txn_type.toLowerCase()}`}>{t.txn_type}</span>
-                      </td>
-                      <td className="num">{formatQty(t.quantity)}</td>
-                      <td className="num">{formatINR(t.price)}</td>
-                      <td className="num">{formatINR(t.charges)}</td>
-                      <td className="num">
-                        {/* Soft delete (rule 2): gone from holdings, kept in transaction_revisions. */}
-                        <ConfirmButton
-                          className="btn btn-ghost btn-sm"
-                          question="Delete?"
-                          confirmLabel="Delete"
-                          danger
-                          disabled={remove.isPending && remove.variables?.id === t.id}
-                          onConfirm={() => remove.mutate(t)}
-                        >
-                          Delete
-                        </ConfirmButton>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {txns.hasNextPage && (
-          <div className="card-pad">
-            <button className="btn btn-ghost" onClick={() => txns.fetchNextPage()} disabled={txns.isFetchingNextPage}>
-              {txns.isFetchingNextPage ? "Loading…" : "Load more"}
-            </button>
-          </div>
-        )}
-      </section>
+        <section className="card flush">
+          <h2 className="card-pad">Ledger</h2>
+          {deleteError && <p className="alert alert-error card-pad-x">{deleteError}</p>}
+          {txns.isPending && <p className="muted card-pad">Loading…</p>}
+          {txns.isError && <p className="alert alert-error card-pad-x">{txns.error.message}</p>}
+          {txns.isSuccess && rows.length === 0 && <p className="muted card-pad">No transactions yet.</p>}
+          {rows.length > 0 && (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date (IST)</th>
+                    <th>Security</th>
+                    <th>Type</th>
+                    <th className="num">Qty</th>
+                    <th className="num">Price</th>
+                    <th className="num">Charges</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((t) => {
+                    const sec = nameOf(t.isin);
+                    return (
+                      <tr key={t.id}>
+                        <td className="nowrap">{formatDateTimeIST(t.executed_at)}</td>
+                        <td>
+                          <div className="sec-name">{sec?.symbol ?? sec?.name ?? t.isin}</div>
+                          {t.notes && <div className="muted small ellipsis">{t.notes}</div>}
+                        </td>
+                        <td>
+                          <span className={`pill ${t.txn_type.toLowerCase()}`}>{t.txn_type}</span>
+                        </td>
+                        <td className="num">{formatQty(t.quantity)}</td>
+                        <td className="num">{formatINR(t.price)}</td>
+                        <td className="num">{formatINR(t.charges)}</td>
+                        <td className="num">
+                          {/* Soft delete (rule 2): gone from holdings, kept in transaction_revisions. */}
+                          <ConfirmButton
+                            className="btn btn-ghost btn-sm"
+                            question="Delete?"
+                            confirmLabel="Delete"
+                            danger
+                            disabled={remove.isPending && remove.variables?.id === t.id}
+                            onConfirm={() => remove.mutate(t)}
+                          >
+                            Delete
+                          </ConfirmButton>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {txns.hasNextPage && (
+            <div className="card-pad">
+              <button className="btn btn-ghost" onClick={() => txns.fetchNextPage()} disabled={txns.isFetchingNextPage}>
+                {txns.isFetchingNextPage ? "Loading…" : "Load more"}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

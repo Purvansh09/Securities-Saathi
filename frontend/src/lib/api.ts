@@ -1,6 +1,9 @@
 import { errorMessage } from "./errors";
 import { supabase } from "./supabase";
 import type {
+  PriceHistory,
+  AddPct,
+  SuggestionsReport,
   Allocation,
   AllocationBy,
   HoldingDetail,
@@ -19,6 +22,13 @@ import type {
   ImportRow,
   ImportRowUpdate,
   ImportSummary,
+  HealthPeriod,
+  HealthReport,
+  NewsReport,
+  TaxTimingReport,
+  ExplainRequest,
+  ExplainResponse,
+  EvaluationReport,
 } from "./types";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -83,6 +93,7 @@ export const api = {
     request<Page<SecuritySummary>>(`/securities${query({ q, type, limit: 10 })}`),
 
   security: (isin: string) => request<SecuritySummary>(`/securities/${isin}`),
+  priceHistory: (isin: string, from?: string) => request<PriceHistory>(`/securities/${isin}/history${query({ from })}`),
 
   /** null when the security has no price yet (the backend answers 404 for that). */
   latestPrice: async (isin: string): Promise<LatestPrice | null> => {
@@ -112,6 +123,16 @@ export const api = {
   holding: (isin: string) => request<HoldingDetail>(`/portfolio/holdings/${isin}`),
 
   xirr: () => request<XirrReport>("/analysis/xirr"),
+
+  health: (period: HealthPeriod) => request<HealthReport>(`/insights/health${query({ period })}`),
+  taxTiming: () => request<TaxTimingReport>("/insights/tax-timing"),
+  news: (days: number) => request<NewsReport>(`/insights/news${query({ days })}`),
+  suggestions: (period: HealthPeriod, add_pct: AddPct) =>
+    request<SuggestionsReport>(`/insights/suggestions${query({ period, add_pct })}`),
+
+  evaluation: () => request<EvaluationReport>("/insights/evaluation"),
+  explain: (body: ExplainRequest) =>
+    request<ExplainResponse>("/insights/explain", { method: "POST", body: JSON.stringify(body) }),
 
   capitalGains: (fy?: string) => request<TaxReport>(`/tax/capital-gains${query({ fy })}`),
 

@@ -8,6 +8,7 @@ import { HoldingDetailPage } from "./pages/HoldingDetailPage";
 import { HoldingsPage } from "./pages/HoldingsPage";
 import { ImportReviewPage } from "./pages/ImportReviewPage";
 import { ImportsPage } from "./pages/ImportsPage";
+import { InsightsPage } from "./pages/InsightsPage";
 import { TaxPage } from "./pages/TaxPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TransactionsPage } from "./pages/TransactionsPage";
@@ -27,6 +28,7 @@ export function App() {
         <Route path="holdings/:isin" element={<HoldingDetailPage />} />
         <Route path="transactions" element={<TransactionsPage />} />
         <Route path="tax" element={<TaxPage />} />
+        <Route path="insights" element={<InsightsPage />} />
         <Route path="import" element={<ImportsPage />} />
         <Route path="import/:id" element={<ImportReviewPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

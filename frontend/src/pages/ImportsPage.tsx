@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { IconImport } from "../components/Icons";
 import { api } from "../lib/api";
 import { formatDateTimeIST } from "../lib/format";
 import type { ImportSummary } from "../lib/types";
@@ -70,6 +71,9 @@ export function ImportsPage() {
           tabIndex={0}
           onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && input.current?.click()}
         >
+          <span className="dropzone-icon">
+            <IconImport />
+          </span>
           <input
             ref={input}
             type="file"
