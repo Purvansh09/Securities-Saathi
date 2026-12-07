@@ -12,7 +12,7 @@ from datetime import date
 
 import asyncpg
 
-from app.services.securities_sync.sources import ParsedPrice, ParsedSecurity, SourceFormatError
+from app.services.securities_sync.sources import IndexClose, ParsedPrice, ParsedSecurity, SourceFormatError
 
 # Types whose presence in the NSE/AMFI lists is authoritative. Bonds aren't synced (they come
 # from the seed and user-added custom rows), so they're never deactivated by absence.
@@ -113,24 +113,25 @@ async def upsert_prices(conn: asyncpg.Connection, prices: list[ParsedPrice]) -> 
     async with conn.transaction():
         await conn.execute(
             """
-            create temp table _sync_px (isin text, price_date date, price numeric(20, 6), source text)
+            create temp table _sync_px (isin text, price_date date, price numeric(20, 6), source text, volume bigint)
             on commit drop
             """
         )
         await conn.copy_records_to_table(
-            "_sync_px", records=[(p.isin, p.price_date, p.price, p.source) for p in prices]
+            "_sync_px", records=[(p.isin, p.price_date, p.price, p.source, p.volume) for p in prices]
         )
         row = await conn.fetchrow(
             """
             with up as (
-              insert into public.security_prices (security_id, price_date, price, source)
-              select s.id, p.price_date, p.price, p.source
+              insert into public.security_prices (security_id, price_date, price, source, volume)
+              select s.id, p.price_date, p.price, p.source, p.volume
               from _sync_px p
               join public.securities s on s.isin = p.isin
               -- NAV only for mutual funds: an ETF is valued at its traded price, not its NAV.
               where p.source <> 'AMFI' or s.type = 'MF'
               on conflict (security_id, price_date) do update
-                set price = excluded.price, source = excluded.source
+                set price = excluded.price, source = excluded.source,
+                    volume = coalesce(excluded.volume, security_prices.volume)
                 where security_prices.source <> 'MANUAL'            -- a hand-entered price wins
               returning (xmax = 0) as inserted
             )
@@ -142,20 +143,40 @@ async def upsert_prices(conn: asyncpg.Connection, prices: list[ParsedPrice]) -> 
     return {"inserted": row["inserted"], "updated": row["updated"], "unmatched": len(prices) - row["inserted"] - row["updated"]}
 
 
-async def prune_prices(conn: asyncpg.Connection, keep_from: date) -> int:
-    """Keep full price history only for securities someone has traded; for the other ~20,000 keep
-    a short window. At ~20,000 prices a day, full history for everything would reach Supabase's
-    free-tier 500 MB within about a year. Valuation only needs the latest price.
+async def upsert_index_prices(conn: asyncpg.Connection, closes: list[IndexClose]) -> int:
+    """Index closes (Nifty 50 benchmark) into public.index_prices. Returns rows written."""
+    if not closes:
+        return 0
+    await conn.executemany(
+        """
+        insert into public.index_prices (index_name, price_date, close, source)
+        values ($1, $2, $3, 'NSE')
+        on conflict (index_name, price_date) do update set close = excluded.close
+        """,
+        [(c.index_name, c.price_date, c.close) for c in closes],
+    )
+    return len(closes)
+
+
+async def prune_prices(conn: asyncpg.Connection, keep_from: date, history_from: date) -> int:
+    """Keep full price history for securities someone has traded, and `history_from` onwards
+    (about 2 years) for the Phase 4 insights universe (public.insights_universe(): Nifty 500
+    stocks, NSE ETFs, anything held). Everything else keeps a short window: at ~20,000 prices a
+    day, full history for all securities would reach Supabase's free-tier 500 MB within about a
+    year. Valuation only needs the latest price.
 
     A security's most recent price is never pruned, however old: some schemes publish NAVs
     rarely, or stopped at maturity, and their last NAV is still the only valuation there is."""
     return await conn.fetchval(
         """
-        with d as (
+        with universe as (select security_id from public.insights_universe()),
+        d as (
           delete from public.security_prices sp
           where sp.price_date < $1
             and sp.source <> 'MANUAL'
             and not exists (select 1 from public.transactions t where t.security_id = sp.security_id)
+            and (sp.price_date < $2
+                 or not exists (select 1 from universe u where u.security_id = sp.security_id))
             and sp.price_date < (select max(x.price_date) from public.security_prices x
                                  where x.security_id = sp.security_id)
           returning 1
@@ -163,4 +184,5 @@ async def prune_prices(conn: asyncpg.Connection, keep_from: date) -> int:
         select count(*) from d
         """,
         keep_from,
+        history_from,
     )

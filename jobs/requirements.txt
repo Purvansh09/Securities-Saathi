@@ -1,0 +1,18 @@
+# Phase 4 offline jobs. Run in their own venv so ML libraries never enter the API image (rule 15).
+# The jobs reuse the backend's parsers and DB settings, so they need its dependencies too.
+-r ../backend/requirements.txt
+# Step 1 (prices_backfill) needs nothing beyond the backend's dependencies (numpy, pandas).
+# Step 4 (volatility):
+arch==9.0.0            # GARCH(1,1)
+lightgbm==4.7.0        # pooled gradient-boosted model
+scikit-learn==1.9.1    # required by lightgbm's LGBMRegressor wrapper
+# Step 5 (sentiment): FinBERT on CPU. Install torch from the CPU-only index first, otherwise pip
+# pulls the much larger CUDA build:
+#   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+transformers==5.26.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.6.0
+# Later steps add theirs here, pinned once installed and verified:
+#   step 6: PyPortfolioOpt

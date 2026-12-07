@@ -24,6 +24,19 @@ def _nse_bhav_url(d: date) -> str:
     return f"https://nsearchives.nseindia.com/content/cm/BhavCopy_NSE_CM_0_0_0_{d:%Y%m%d}_F_0000.csv.zip"
 
 
+def _nse_index_url(d: date) -> str:
+    return f"https://nsearchives.nseindia.com/content/indices/ind_close_all_{d:%d%m%Y}.csv"
+
+
+def amfi_history_url(amc_code: int, start: date, end: date) -> str:
+    """AMFI's NAV history report for one fund house. Verified 2026-12-07: `mf=<AMC code>` filters
+    by fund house; a per-scheme filter is ignored, so held funds are fetched by their AMC."""
+    return (
+        "https://portal.amfiindia.com/DownloadNAVHistoryReport_Po.aspx"
+        f"?mf={amc_code}&frmdt={start:%d-%b-%Y}&todt={end:%d-%b-%Y}"
+    )
+
+
 def _bse_bhav_url(d: date) -> str:
     return f"https://www.bseindia.com/download/BhavCopy/Equity/BhavCopy_BSE_CM_0_0_0_{d:%Y%m%d}_F_0000.CSV"
 
@@ -76,6 +89,26 @@ async def fetch_text(client: httpx.AsyncClient, url: str) -> str:
     return _decode(body)
 
 
+async def fetch_bhavcopy_on(client: httpx.AsyncClient, exchange: str, d: date) -> str | None:
+    """The bhavcopy for exactly this date, or None if there is none (weekend, holiday)."""
+    if exchange == "NSE":
+        body = await _get(client, _nse_bhav_url(d))
+        if body is None:
+            return None
+        with zipfile.ZipFile(io.BytesIO(body)) as zf:
+            name = next((n for n in zf.namelist() if n.lower().endswith(".csv")), None)
+            if name is None:
+                return None
+            text = _decode(zf.read(name))
+    else:
+        body = await _get(client, _bse_bhav_url(d), referer="https://www.bseindia.com/")
+        if body is None:
+            return None
+        text = _decode(body)
+    # Some servers answer a missing file with an HTML page and a 200 instead of a 404.
+    return text if text.lstrip().startswith("TradDt") else None
+
+
 async def fetch_bhavcopy(
     client: httpx.AsyncClient, exchange: str, on_or_before: date, max_days_back: int = 7
 ) -> tuple[date, str] | None:
@@ -85,21 +118,16 @@ async def fetch_bhavcopy(
         d = on_or_before - timedelta(days=back)
         if d.weekday() >= 5:
             continue
-        if exchange == "NSE":
-            body = await _get(client, _nse_bhav_url(d))
-            if body is None:
-                continue
-            with zipfile.ZipFile(io.BytesIO(body)) as zf:
-                name = next((n for n in zf.namelist() if n.lower().endswith(".csv")), None)
-                if name is None:
-                    continue
-                text = _decode(zf.read(name))
-        else:
-            body = await _get(client, _bse_bhav_url(d), referer="https://www.bseindia.com/")
-            if body is None:
-                continue
-            text = _decode(body)
-        # Some servers answer a missing file with an HTML page and a 200 instead of a 404.
-        if text.lstrip().startswith("TradDt"):
+        text = await fetch_bhavcopy_on(client, exchange, d)
+        if text is not None:
             return d, text
     return None
+
+
+async def fetch_index_closes(client: httpx.AsyncClient, d: date) -> str | None:
+    """NSE's closing values for all indices on this date, or None if it wasn't a trading day."""
+    body = await _get(client, _nse_index_url(d))
+    if body is None:
+        return None
+    text = _decode(body)
+    return text if text.lstrip().startswith("Index Name") else None

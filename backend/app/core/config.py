@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     database_url: str
     cors_origins: str = "http://localhost:5173"
     internal_sync_secret: str = ""
-    # Optional. Only the Excel-import fallback uses it (services/imports/llm.py); without it,
-    # files the rule-based mapper can't read fail with a clear message instead.
+    # Optional. Used by the Excel-import fallback (services/imports/llm.py) and the insight
+    # explanations (services/insights/explain.py); without it, both report that they're unavailable.
     anthropic_api_key: str = ""
 
     @property

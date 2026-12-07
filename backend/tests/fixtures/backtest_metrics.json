@@ -1,0 +1,178 @@
+{
+ "suggestions": {
+  "cases": 600,
+  "strategies": {
+   "best": {
+    "n": 600,
+    "vol_change_pts_mean": -2.479,
+    "vol_change_pts_median": -2.335,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.203,
+    "lowered_dd_share": 1.0
+   },
+   "lowest_estimate": {
+    "n": 600,
+    "vol_change_pts_mean": -2.39,
+    "vol_change_pts_median": -2.242,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.234,
+    "lowered_dd_share": 0.9967
+   },
+   "mix": {
+    "n": 600,
+    "vol_change_pts_mean": -2.178,
+    "vol_change_pts_median": -2.01,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.214,
+    "lowered_dd_share": 0.9917
+   },
+   "nifty50": {
+    "n": 600,
+    "vol_change_pts_mean": -1.792,
+    "vol_change_pts_median": -1.562,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -0.754,
+    "lowered_dd_share": 0.955
+   },
+   "lowest_own_vol": {
+    "n": 600,
+    "vol_change_pts_mean": -2.479,
+    "vol_change_pts_median": -2.335,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.203,
+    "lowered_dd_share": 1.0
+   },
+   "random_category": {
+    "n": 600,
+    "vol_change_pts_mean": -1.65,
+    "vol_change_pts_median": -1.443,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -0.855,
+    "lowered_dd_share": 0.975
+   }
+  },
+  "best_beats": {
+   "nifty50": 0.995,
+   "random_category": 0.9983,
+   "lowest_own_vol": 0.0,
+   "lowest_estimate": 0.0983
+  },
+  "headline_missing": 0,
+  "ranking_spearman": {
+   "engine": 0.6077,
+   "own_volatility": 0.4443
+  },
+  "prediction_pts": {
+   "predicted_mean": -2.435,
+   "realised_mean": -2.479,
+   "mae": 0.431
+  },
+  "chosen": {
+   "Government bonds (8-13 yr)": 600
+  },
+  "lowest_estimate_vs_calmest": {
+   "n": 65,
+   "estimate_better_share": 0.0923,
+   "vol_diff_pts_mean": 0.822
+  },
+  "by_kind": {
+   "concentrated": {
+    "n": 200,
+    "vol_change_pts_mean": -3.04,
+    "vol_change_pts_median": -2.904,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.374,
+    "lowered_dd_share": 1.0,
+    "cases": 200
+   },
+   "diversified": {
+    "n": 200,
+    "vol_change_pts_mean": -1.979,
+    "vol_change_pts_median": -1.827,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -0.981,
+    "lowered_dd_share": 1.0,
+    "cases": 200
+   },
+   "one_sector": {
+    "n": 200,
+    "vol_change_pts_mean": -2.419,
+    "vol_change_pts_median": -2.335,
+    "lowered_vol_share": 1.0,
+    "dd_change_pts_mean": -1.255,
+    "lowered_dd_share": 1.0,
+    "cases": 200
+   }
+  }
+ },
+ "clustering": {
+  "portfolio_size": 20,
+  "min_correlation": 0.6,
+  "stocks_and_etfs": {
+   "portfolios": 200,
+   "groups_mean": 17.96,
+   "grouped_securities_mean": 3.255,
+   "multi_member_groups": 243,
+   "etf_only_groups": 115,
+   "with_a_multi_member_group": 185,
+   "future_correlation": {
+    "engine": {
+     "within": 0.6927,
+     "between": 0.2702,
+     "n": 185
+    },
+    "sector": {
+     "within": 0.3139,
+     "between": 0.2723,
+     "n": 200
+    }
+   },
+   "ari_next_window_mean": 0.2483,
+   "ari_next_window_n": 193,
+   "ari_vs_sector_mean": -0.0129
+  },
+  "stocks_only": {
+   "portfolios": 200,
+   "groups_mean": 19.725,
+   "grouped_securities_mean": 0.52,
+   "multi_member_groups": 49,
+   "etf_only_groups": 0,
+   "with_a_multi_member_group": 49,
+   "future_correlation": {
+    "engine": {
+     "within": 0.6413,
+     "between": 0.2554,
+     "n": 49
+    },
+    "sector": {
+     "within": 0.3206,
+     "between": 0.2423,
+     "n": 200
+    }
+   },
+   "ari_next_window_mean": 0.0628,
+   "ari_next_window_n": 92,
+   "ari_vs_sector_mean": 0.023
+  },
+  "stocks_only_thresholds": {
+   "0.5": {
+    "grouped_securities_mean": 1.995,
+    "with_a_group": 132,
+    "future_within": 0.5377,
+    "future_between": 0.2544
+   },
+   "0.6": {
+    "grouped_securities_mean": 0.52,
+    "with_a_group": 49,
+    "future_within": 0.6413,
+    "future_between": 0.2554
+   },
+   "0.7": {
+    "grouped_securities_mean": 0.125,
+    "with_a_group": 12,
+    "future_within": 0.7167,
+    "future_between": 0.2774
+   }
+  }
+ }
+}

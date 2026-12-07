@@ -11,6 +11,10 @@ from app.services.securities_sync import fetch, merge, sources, store
 
 IST = timezone(timedelta(hours=5, minutes=30))
 PRICE_WINDOW_DAYS = 7  # history kept for securities nobody has traded (see store.prune_prices)
+# History kept for the Phase 4 insights universe: 2 years plus a margin so a 2-year lookback
+# always has its first day. jobs/prices_backfill.py fills the same window.
+UNIVERSE_HISTORY_DAYS = 2 * 365 + 30
+BENCHMARK_INDEXES = {"Nifty 50"}
 
 
 def today_ist() -> date:
@@ -88,13 +92,29 @@ async def run_price_refresh(
         bse_rows = sources.parse_bhavcopy(bse[1], "BSE") if bse else []
 
         _, amfi_prices = sources.parse_amfi_navall(await fetch.fetch_text(client, fetch.AMFI_NAVALL))
+
+        # Benchmark index for Phase 4 (beta, market volatility). Optional: prices are still
+        # correct without it, so a failure is a warning.
+        index_closes: list[sources.IndexClose] = []
+        if nse:
+            try:
+                text = await fetch.fetch_index_closes(client, nse[0])
+                if text is None:
+                    warnings.append(f"No NSE index file for {nse[0]}")
+                else:
+                    index_closes = sources.parse_index_closes(text, BENCHMARK_INDEXES)
+            except (httpx.HTTPError, sources.SourceFormatError) as exc:
+                warnings.append(f"Index closes skipped: {exc}")
     finally:
         if own_client:
             await client.aclose()
 
     prices = merge.pick_prices(nse_rows, bse_rows, amfi_prices)
     result = await store.upsert_prices(conn, prices)
-    pruned = await store.prune_prices(conn, as_of - timedelta(days=PRICE_WINDOW_DAYS))
+    indexes = await store.upsert_index_prices(conn, index_closes)
+    pruned = await store.prune_prices(
+        conn, as_of - timedelta(days=PRICE_WINDOW_DAYS), as_of - timedelta(days=UNIVERSE_HISTORY_DAYS)
+    )
 
     return {
         "job": "refresh-prices",
@@ -108,6 +128,7 @@ async def run_price_refresh(
         },
         # "unmatched" = prices for ISINs not in the securities master (e.g. bonds, which aren't synced).
         "prices": {"candidates": len(prices), **result, "pruned": pruned},
+        "index_closes": indexes,
         "warnings": warnings,
         "seconds": round(time.monotonic() - started, 1),
     }

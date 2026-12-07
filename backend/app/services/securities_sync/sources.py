@@ -40,6 +40,7 @@ class ParsedPrice:
     price_date: date
     price: Decimal
     source: str  # NSE | BSE | AMFI
+    volume: int | None = None  # shares traded that day (bhavcopy only); NAVs have none
 
 
 def _csv_rows(text: str, required: set[str], source: str) -> list[dict[str, str]]:
@@ -135,6 +136,12 @@ class BhavRow:
     instrument_id: str
     name: str
     close: Decimal
+    volume: int | None = None  # TtlTradgVol; optional so an older file without it still parses
+
+
+def _volume(value: str | None) -> int | None:
+    d = _decimal(value or "")
+    return int(d) if d is not None and d == d.to_integral_value() else None
 
 
 def parse_bhavcopy(text: str, exchange: str) -> list[BhavRow]:
@@ -149,7 +156,41 @@ def parse_bhavcopy(text: str, exchange: str) -> list[BhavRow]:
             traded = date.fromisoformat(r["TradDt"])
         except ValueError:
             raise SourceFormatError(f"{exchange} bhavcopy: unreadable TradDt {r['TradDt']!r}") from None
-        out.append(BhavRow(r["ISIN"], traded, r["TckrSymb"], r["SctySrs"], r["FinInstrmId"], r["FinInstrmNm"], close))
+        out.append(
+            BhavRow(
+                r["ISIN"], traded, r["TckrSymb"], r["SctySrs"], r["FinInstrmId"], r["FinInstrmNm"], close,
+                _volume(r.get("TtlTradgVol")),
+            )
+        )
+    return out
+
+
+# --- NSE index closes (ind_close_all_DDMMYYYY.csv) -------------------------------------------
+
+
+@dataclass
+class IndexClose:
+    index_name: str
+    price_date: date
+    close: Decimal
+
+
+def parse_index_closes(text: str, wanted: set[str] | None = None) -> list[IndexClose]:
+    """NSE's daily closing values for every index. The index has no ISIN, so it lives in its own
+    table (index_prices), not in securities (rule 3: ISIN is the key there)."""
+    rows = _csv_rows(text, {"Index Name", "Index Date", "Closing Index Value"}, "NSE index closes")
+    out = []
+    for r in rows:
+        if wanted is not None and r["Index Name"] not in wanted:
+            continue
+        close = _decimal(r["Closing Index Value"])
+        if close is None or close == 0:
+            continue
+        try:
+            d = datetime.strptime(r["Index Date"], "%d-%m-%Y").date()
+        except ValueError:
+            raise SourceFormatError(f"NSE index closes: unreadable Index Date {r['Index Date']!r}") from None
+        out.append(IndexClose(r["Index Name"], d, close))
     return out
 
 
@@ -262,3 +303,46 @@ def parse_amfi_navall(text: str) -> tuple[list[ParsedSecurity], list[ParsedPrice
     if data_rows and malformed > data_rows * 0.05:
         raise SourceFormatError(f"AMFI NAVAll: {malformed} of {malformed + data_rows} rows have the wrong column count")
     return list(securities.values()), prices
+
+
+_AMFI_HISTORY_COLUMNS = {
+    "isin_growth": "ISIN Div Payout/ISIN Growth",
+    "isin_reinvest": "ISIN Div Reinvestment",
+    "nav": "Net Asset Value",
+    "date": "Date",
+}
+
+
+def parse_amfi_nav_history(text: str, isins: set[str] | None = None) -> list[ParsedPrice]:
+    """AMFI's NAV history report (DownloadNAVHistoryReport_Po.aspx). Same block layout as
+    NAVAll.txt but different column names and order, and one row per scheme per day. Only the
+    prices are taken: the securities themselves come from the daily NAVAll sync."""
+    lines = [ln.strip() for ln in text.lstrip("﻿").splitlines()]
+    if not lines or not lines[0]:
+        raise SourceFormatError("AMFI NAV history: file is empty")
+    # Header spacing has varied between AMFI files ("ISIN Div Payout/ ISIN Growth"); compare without spaces.
+    header = [h.strip().replace(" ", "") for h in lines[0].split(";")]
+    wanted = {k: v.replace(" ", "") for k, v in _AMFI_HISTORY_COLUMNS.items()}
+    missing = [v for v in wanted.values() if v not in header]
+    if missing:
+        raise SourceFormatError(f"AMFI NAV history: expected columns missing: {missing} (got {lines[0]!r})")
+    idx = {k: header.index(v) for k, v in wanted.items()}
+
+    out = []
+    for line in lines[1:]:
+        if ";" not in line:
+            continue  # blank, section heading or AMC name
+        cells = [c.strip() for c in line.split(";")]
+        if len(cells) != len(header):
+            continue
+        nav = _decimal(cells[idx["nav"]])
+        try:
+            nav_date = datetime.strptime(cells[idx["date"]], "%d-%b-%Y").date()
+        except ValueError:
+            continue
+        if nav is None or nav == 0:
+            continue
+        for isin in (cells[idx["isin_growth"]], cells[idx["isin_reinvest"]]):
+            if _valid_isin(isin) and (isins is None or isin in isins):
+                out.append(ParsedPrice(isin, nav_date, nav, "AMFI"))
+    return out

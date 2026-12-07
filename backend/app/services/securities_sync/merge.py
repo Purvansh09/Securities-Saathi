@@ -65,6 +65,15 @@ def merge_securities(
         if s is not None and s.type == "STOCK":
             s.sector = industry
 
+    # Nifty 500 membership defines part of the Phase 4 insights universe (public.insights_universe).
+    # Written as an explicit true/false so a stock that leaves the index loses the flag (metadata
+    # is merged with ||, so a key that is simply absent would never be cleared). Skipped when the
+    # list couldn't be fetched, which leaves the previous flags in place.
+    if sectors:
+        for s in merged.values():
+            if s.type == "STOCK" and s.exchange == "NSE":
+                s.metadata["nifty500"] = s.isin in sectors
+
     return list(merged.values())
 
 
@@ -80,10 +89,10 @@ def pick_prices(
     for r in nse_bhav or []:
         key = (r.isin, r.trade_date)
         if key not in chosen or (r.series == "EQ" and nse_series[key] != "EQ"):
-            chosen[key] = ParsedPrice(r.isin, r.trade_date, r.close, "NSE")
+            chosen[key] = ParsedPrice(r.isin, r.trade_date, r.close, "NSE", r.volume)
             nse_series[key] = r.series
     for r in bse_bhav or []:
-        chosen.setdefault((r.isin, r.trade_date), ParsedPrice(r.isin, r.trade_date, r.close, "BSE"))
+        chosen.setdefault((r.isin, r.trade_date), ParsedPrice(r.isin, r.trade_date, r.close, "BSE", r.volume))
     for p in amfi or []:
         chosen.setdefault((p.isin, p.price_date), p)
 
